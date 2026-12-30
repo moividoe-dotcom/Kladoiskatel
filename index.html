@@ -9,63 +9,168 @@
 <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-*{box-sizing:border-box}
-body{margin:0;font-family:system-ui,sans-serif;color:#fff;background:radial-gradient(circle at top,#2b1b5a,#0b0a18 70%) fixed;min-height:100vh}
-.screen{display:none;padding:14px}
-.on{display:block}
-h1{margin:4px 0 14px;text-align:center;letter-spacing:2px;color:#ffd447;text-shadow:0 3px 0 #8a4b00}
-.card{background:#ffffff12;border:1px solid #ffffff26;border-radius:18px;padding:12px;margin-bottom:10px}
-.stats{display:flex;justify-content:space-around;font-size:22px;font-weight:800}
-input,select{width:100%;padding:12px;margin:4px 0 10px;border-radius:12px;border:1px solid #ffffff33;background:#151231;color:#fff;font-size:16px}
-button{width:100%;padding:14px;margin-top:6px;border:0;border-radius:14px;background:linear-gradient(#ffe36b,#ffab1f);box-shadow:0 4px 0 #9a5b00;color:#2a1600;font-weight:800;font-size:16px}
-button.alt{background:#3a3470;box-shadow:0 4px 0 #1d1942;color:#fff}
-button:disabled{opacity:.35}
-#game{padding:0;height:100vh;flex-direction:column}
+:root{--card:#ffffff0d;--line:#ffffff1f;--gold:#ffd447;--mut:#a09ec0}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:system-ui,-apple-system,sans-serif;color:#fff;background:radial-gradient(120% 50% at 50% 0,#2b1a6b,#090913 70%) fixed #090913;min-height:100vh}
+h2,h3{margin:14px 0 8px}
+.screen{display:none;padding:14px 14px 100px;max-width:560px;margin:auto}
+.tab{display:none}
+.screen.on,.tab.on{display:block}
+.row{display:flex;align-items:center;gap:10px}
+.start{align-items:flex-start}
+.between{justify-content:space-between}
+.grow{flex:1;min-width:0}
+.mut{color:var(--mut);font-size:13px}
+.center{text-align:center}
+.card,.room{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:14px;margin-bottom:12px}
+.room.mine{border-color:var(--gold)}
+.rname{font-size:19px;font-weight:800;margin:8px 0}
+.pot{font-size:22px;font-weight:800;color:var(--gold)}
+.you{margin-top:10px;font-size:13px;color:var(--gold)}
+.badge{font-size:12px;font-weight:700;padding:4px 10px;border-radius:99px;background:#7c5cff33;color:#c5b8ff}
+.badge.team{background:#ff4d6d33;color:#ff9fb1}
+.chip{background:var(--card);border:1px solid var(--line);border-radius:99px;padding:8px 12px;font-size:14px;white-space:nowrap}
+.ava{border-radius:50%;object-fit:cover;display:inline-flex;align-items:center;justify-content:center;font-weight:800;color:#fff;flex:none;vertical-align:middle}
+.stack{display:flex;justify-content:flex-end;margin-bottom:4px}
+.stack .ava{margin-left:-8px;border:2px solid #15132b}
+.pl{display:flex;align-items:center;gap:10px;padding:6px 0;font-weight:600}
+#board .pl{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 12px;margin-bottom:8px}
+.rank{width:26px;text-align:center}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+input,select{width:100%;padding:13px;border-radius:14px;border:1px solid var(--line);background:#12102a;color:#fff;font-size:16px}
+button{font-family:inherit;border:0}
+.btn{display:block;width:100%;padding:15px;margin:8px 0;border-radius:16px;background:linear-gradient(135deg,#ffe36b,#ff9d1f);color:#2a1600;font-weight:800;font-size:16px;text-align:center;box-shadow:0 8px 24px #ff9d1f44}
+.btn.alt{background:#ffffff14;color:#fff;box-shadow:none;border:1px solid var(--line)}
+.btn.small{padding:11px 4px;font-size:13px;margin:0}
+.btn:disabled{opacity:.35;box-shadow:none}
+.btn:active{transform:scale(.98)}
+.seg{display:flex;background:#ffffff0f;border-radius:14px;padding:4px;margin:8px 0 12px}
+.seg button{flex:1;padding:10px 4px;border-radius:11px;background:none;color:var(--mut);font-weight:700;font-size:13px}
+.seg button.on{background:#7c5cff;color:#fff}
+.chips{display:flex;gap:8px;margin-top:8px}
+.chips button{flex:1;padding:8px 0;border-radius:99px;background:#ffffff14;color:#fff;font-size:13px}
+.icon{width:44px;height:44px;border-radius:50%;background:#ffffff14;color:#fff;font-size:20px;flex:none}
+header{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+#hNick{font-weight:800;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#nav{position:fixed;left:12px;right:12px;bottom:12px;max-width:536px;margin:auto;display:flex;background:#15132bee;border:1px solid var(--line);border-radius:22px;padding:6px;z-index:10}
+#nav button{flex:1;background:none;color:var(--mut);font-size:20px;padding:6px;border-radius:16px}
+#nav button span{display:block;font-size:11px;font-weight:700}
+#nav button.on{background:#7c5cff33;color:#fff}
+#game{padding:0;max-width:none;height:var(--tg-viewport-stable-height,100vh);flex-direction:column}
 #game.on{display:flex}
-#map{flex:1;min-height:200px}
-#hud,#controls{padding:10px}
-#hud{text-align:center;font-size:18px;font-weight:700}
-#who{font-size:13px;font-weight:400;color:#c9c4f5}
-.pin{font-size:38px;animation:jump 1s infinite alternate}
+#hud{padding:10px 14px;text-align:center}
+#status{font-size:19px;font-weight:800}
+#score{font-size:18px;font-weight:800}
+#mapWrap{flex:1;position:relative;min-height:180px}
+#map{position:absolute;top:0;left:0;right:0;bottom:0;background:#0d0c1c}
+.leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.95) contrast(.9) saturate(.5)}
+#center{position:absolute;right:12px;bottom:12px;z-index:1000;background:#15132bee;border:1px solid var(--line)}
+#panel{padding:6px 14px 14px}
+#panel .row{gap:8px;margin-top:8px}
+#panel .small{flex:1}
+.mk{width:40px;height:40px;border-radius:50%;border:3px solid;overflow:hidden;background:#222;box-shadow:0 2px 8px #000a}
+.mkn{position:absolute;top:42px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:11px;font-weight:700;background:#000a;color:#fff;padding:1px 6px;border-radius:8px}
+.pin{font-size:36px;line-height:40px;text-align:center;animation:jump .8s infinite alternate;filter:drop-shadow(0 4px 6px #000)}
+.pin.off{animation:none;opacity:.85}
 @keyframes jump{to{transform:translateY(-10px)}}
-#toast{position:fixed;top:10px;left:10px;right:10px;z-index:2000;background:#e8435a;padding:12px;border-radius:12px;display:none}
+#sheet{position:fixed;top:0;left:0;right:0;bottom:0;z-index:3000;display:none;align-items:flex-end;background:#000a}
+#sheet.on{display:flex}
+#sheetBody{width:100%;max-width:560px;margin:0 auto;max-height:88vh;overflow:auto;background:#15132b;border-radius:26px 26px 0 0;padding:16px 16px 24px;border-top:1px solid var(--line);animation:up .25s}
+@keyframes up{from{transform:translateY(100%)}}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+.grid div{background:var(--card);border-radius:14px;padding:10px 4px;text-align:center}
+.grid b{display:block;font-size:15px}
+.grid span{font-size:11px;color:var(--mut)}
+#win{position:fixed;top:0;left:0;right:0;bottom:0;z-index:4000;display:none;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;background:#090913f2;overflow:hidden}
+#win.on{display:flex}
+#wEmo{font-size:90px;animation:pop .5s}
+@keyframes pop{from{transform:scale(0)}}
+#win i{position:absolute;top:-40px;font-style:normal;font-size:26px;animation:fall 3s linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(360deg)}}
+#win .btn{max-width:300px}
+#toast{position:fixed;top:10px;left:10px;right:10px;z-index:5000;background:#e8435a;padding:12px 14px;border-radius:14px;display:none;font-weight:600}
+#toast.ok{background:#1fa971}
 </style>
 </head>
 <body>
 <div id="toast"></div>
 
 <div id="home" class="screen on">
-  <h1>💰 КЛАДОИСКАТЕЛЬ</h1>
-  <div class="card stats"><span>🪙 <b id="bal">…</b></span><span>🏆 <b id="wins">…</b></span></div>
-  <div class="card"><input id="nick" maxlength="16" placeholder="Ваш ник"><button class="alt" id="saveNick">Сохранить ник</button></div>
-  <button id="new">➕ СОЗДАТЬ ИГРУ</button>
-  <h3>Игры</h3><div id="rooms"></div>
-  <h3>Рейтинг</h3><div class="card" id="top"></div>
+  <header>
+    <div id="hAva"></div>
+    <div class="grow"><div id="hNick">…</div><div class="mut">Кладоискатель</div></div>
+    <div class="chip">🪙 <b id="bal">…</b></div>
+    <div class="chip">🏆 <b id="wins">…</b></div>
+  </header>
+
+  <section id="tGames" class="tab on">
+    <button id="new" class="btn">➕ Создать игру</button>
+    <div class="row between"><h3>Игры рядом</h3><span id="geo" class="mut">📍 ищу вас…</span></div>
+    <div class="seg" id="filter">
+      <button data-v="all" class="on">Все</button><button data-v="solo">👤 Одиночные</button><button data-v="team">⚔️ Командные</button>
+    </div>
+    <div id="rooms"></div>
+  </section>
+
+  <section id="tTop" class="tab"><h3>Рейтинг игроков</h3><div id="board"></div></section>
+
+  <section id="tMe" class="tab">
+    <div class="card center">
+      <div id="mAva"></div>
+      <label class="btn alt" style="margin-top:12px">📷 Загрузить аватар<input id="file" type="file" accept="image/*" hidden></label>
+    </div>
+    <div class="card"><label>Ваш ник</label><input id="nick" maxlength="16"><button id="saveNick" class="btn alt">Сохранить ник</button></div>
+  </section>
+
+  <div id="nav">
+    <button data-v="tGames" class="on">🗺️<span>Игры</span></button>
+    <button data-v="tTop">🏆<span>Рейтинг</span></button>
+    <button data-v="tMe">👤<span>Профиль</span></button>
+  </div>
 </div>
 
 <div id="create" class="screen">
-  <h1>НОВАЯ ИГРА</h1>
-  <div class="card">
-    Название<input id="cName" value="Охота за кладом">
-    Пароль (пусто = открытая)<input id="cPass">
-    Игроков (2–20)<input id="cMax" type="number" value="4" min="2" max="20">
-    Ставка, монет<input id="cStake" type="number" value="100" min="0">
-    Радиус точки<select id="cRad"><option value="150">150 м</option><option value="300" selected>300 м</option><option value="600">600 м</option></select>
-    Когда появится клад<input id="cTime" type="datetime-local">
-    <button id="make">СОЗДАТЬ</button><button class="alt" id="back">Назад</button>
+  <div class="row"><button id="back" class="icon">←</button><h2>Новая игра</h2></div>
+  <div class="seg" id="mode"><button data-v="solo" class="on">👤 Одиночная</button><button data-v="team">⚔️ Командная</button></div>
+  <div id="modeHint" class="mut">Одна точка. Кто первым дошёл и нажал «Захватить», забирает весь банк.</div>
+  <div class="card" style="margin-top:12px">
+    <label>Название</label><input id="cName" maxlength="30" value="Охота за кладом">
+    <label>Пароль (пусто — открытая игра)</label><input id="cPass" maxlength="30">
+    <div class="row">
+      <div class="grow"><label id="cMaxL">Игроков (2–20)</label><input id="cMax" type="number" inputmode="numeric" value="4"></div>
+      <div class="grow"><label>Ставка, 🪙</label><input id="cStake" type="number" inputmode="numeric" value="100"></div>
+    </div>
+    <label>Зона игры</label>
+    <select id="cRad"><option value="150">150 м</option><option value="300" selected>300 м</option><option value="600">600 м</option><option value="1000">1 км</option></select>
+    <label>Старт (когда появятся точки)</label><input id="cTime" type="datetime-local">
+    <div class="chips" id="quick"><button data-m="2">+2 мин</button><button data-m="5">+5 мин</button><button data-m="15">+15 мин</button><button data-m="60">+1 час</button></div>
+    <div id="cSum" class="you"></div>
   </div>
+  <button id="make" class="btn">Создать игру</button>
 </div>
 
 <div id="game" class="screen">
-  <div id="hud"><div id="status">Загрузка…</div><div id="who"></div></div>
-  <div id="map"></div>
-  <div id="controls">
-    <button id="grab" disabled>ЗАХВАТИТЬ КЛАД</button>
-    <button class="alt" id="invite">Позвать друга</button>
-    <button class="alt" id="cancel">Отменить матч (вернуть ставки)</button>
-    <button class="alt" id="exit">Выйти</button>
+  <div id="hud"><div id="status">Загрузка…</div><div id="score"></div><div id="who" class="mut"></div></div>
+  <div id="mapWrap"><div id="map"></div><button id="center" class="icon">🎯</button></div>
+  <div id="panel">
+    <button id="grab" class="btn" disabled>ЗАХВАТИТЬ</button>
+    <div class="row">
+      <button id="toLobby" class="btn alt small">← Лобби</button>
+      <button id="invite" class="btn alt small">Позвать</button>
+      <button id="leave" class="btn alt small">Покинуть</button>
+      <button id="cancel" class="btn alt small">Отменить матч</button>
+    </div>
   </div>
 </div>
+
+<div id="sheet"><div id="sheetBody">
+  <div class="row between"><span id="sBadge" class="badge"></span><button id="sClose" class="icon">✕</button></div>
+  <div id="sInfo"></div>
+  <input id="sPass" placeholder="Пароль комнаты" style="margin-top:12px">
+  <div id="sBtns"></div>
+</div></div>
+
+<div id="win"><div id="wEmo"></div><h2 id="wTitle"></h2><p id="wSub"></p><button id="wOk" class="btn">В лобби</button></div>
 
 <script>
 const SUPA_URL = 'https://hxqhymlwjxaoiyzfwxoq.supabase.co';
@@ -74,191 +179,418 @@ const SUPA_KEY = 'sb_publishable_TlsBwzHLcG2pdsai2Wsbmg_q5rlRMSc';
 const $ = id => document.getElementById(id);
 const db = supabase.createClient(SUPA_URL, SUPA_KEY);
 const tg = window.Telegram.WebApp;
-tg.expand();
+try { tg.expand(); tg.setHeaderColor('#090913'); tg.setBackgroundColor('#090913'); } catch (e) {}
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
-let pos, room, state, map, layer, pinShown, timer, picking = false, waitSince = 0, session = 0;
+const TEAM = {1: {n: 'Красные', c: '#ff4d6d', e: '🔴'}, 2: {n: 'Синие', c: '#3d8bff', e: '🔵'}};
+const avas = {};
+let pos, me, lobby = {rooms: [], top: []}, filter = 'all', mode = 'solo', cur, room, state, map, layer, timer,
+    session = 0, picking = false, waitSince = 0, fitted = false, centered = false, shown = false, toastT, armed = 0;
 
-function toast(text) {
-  $('toast').textContent = text;
-  $('toast').style.display = 'block';
-  setTimeout(() => $('toast').style.display = 'none', 3500);
+/* ---------- общее ---------- */
+function toast(text, ok) {
+  const t = $('toast');
+  t.textContent = text; t.className = ok ? 'ok' : ''; t.style.display = 'block';
+  clearTimeout(toastT); toastT = setTimeout(() => t.style.display = 'none', 3500);
 }
 async function rpc(name, args) {
   const {data, error} = await db.rpc(name, args);
   if (error) { toast(error.message); throw error; }
   return data;
 }
-function show(id) {
-  document.querySelectorAll('.screen').forEach(e => e.classList.toggle('on', e.id === id));
+function show(id) { document.querySelectorAll('.screen').forEach(e => e.classList.toggle('on', e.id === id)); }
+const act = (id, fn) => $(id).onclick = async () => {
+  const b = $(id);
+  if (b.dataset.busy) return;
+  b.dataset.busy = 1;
+  try { await fn(); } catch (e) {}
+  delete b.dataset.busy;
+};
+function seg(id, fn) {
+  const all = $(id).querySelectorAll('button');
+  all.forEach(b => b.onclick = () => { all.forEach(x => x.classList.toggle('on', x === b)); fn(b.dataset.v); });
 }
+const fmtDist = d => d < 1000 ? d + ' м' : (d / 1000).toFixed(1) + ' км';
+const fmtTime = t => t >= 3600 ? Math.floor(t / 3600) + ' ч ' + Math.floor(t % 3600 / 60) + ' мин' : Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
+function fmtStart(r) {
+  if (r.started) return 'идёт';
+  const t = new Date(r.start_at) - Date.now();
+  if (t <= 0) return 'сейчас';
+  if (t < 3600000) return 'через ' + Math.ceil(t / 60000) + ' мин';
+  return new Date(r.start_at).toLocaleString('ru', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'});
+}
+const modeName = m => m === 'team' ? '⚔️ Командная' : '👤 Одиночная';
 
-navigator.geolocation.watchPosition(
-  p => pos = {lat: p.coords.latitude, lng: p.coords.longitude},
-  e => toast('Нет геолокации: ' + e.message),
-  {enableHighAccuracy: true});
+/* ---------- аватарки ---------- */
+const hue = s => [...String(s)].reduce((a, c) => a + c.charCodeAt(0), 0) * 37 % 360;
+function ava(id, nick, size) {
+  const st = `width:${size}px;height:${size}px;`;
+  if (avas[id]) return `<img class="ava" style="${st}" src="${avas[id]}">`;
+  const ch = [...String(nick || '?')][0].toUpperCase();
+  return `<div class="ava" style="${st}font-size:${Math.round(size * .45)}px;background:hsl(${hue(nick)},60%,45%)">${esc(ch)}</div>`;
+}
+async function loadAvas(ids) {
+  const need = [...new Set(ids)].filter(i => !(i in avas));
+  if (!need.length) return;
+  need.forEach(i => avas[i] = null);
+  try { Object.assign(avas, await rpc('avatars', {p_ids: need})); } catch (e) {}
+}
+$('file').onchange = e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const img = new Image();
+  img.onload = async () => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 96;
+    const s = Math.min(img.width, img.height);
+    c.getContext('2d').drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 96, 96);
+    URL.revokeObjectURL(img.src);
+    try {
+      await rpc('set_avatar', {p_img: c.toDataURL('image/jpeg', .8)});
+      await profile();
+      toast('Аватар обновлён', 1);
+    } catch (err) {}
+  };
+  img.onerror = () => toast('Не удалось открыть картинку');
+  img.src = URL.createObjectURL(f);
+  e.target.value = '';
+};
 
+/* ---------- геолокация ---------- */
+navigator.geolocation.watchPosition(p => {
+  const first = !pos;
+  pos = {lat: p.coords.latitude, lng: p.coords.longitude};
+  $('geo').textContent = '📍 по расстоянию от вас';
+  if (first && me && $('home').classList.contains('on')) refresh().catch(() => {});
+  if (room && state) draw();
+}, e => { $('geo').textContent = '📍 нет геолокации'; toast('Нет геолокации: ' + e.message); },
+{enableHighAccuracy: true});
+
+/* ---------- главный экран ---------- */
 async function profile(nick) {
-  const p = await rpc('me', {p_nick: nick || null});
-  $('bal').textContent = p.balance;
-  $('wins').textContent = p.wins;
-  $('nick').value = p.nick;
+  me = await rpc('me', {p_nick: nick || null});
+  avas[me.id] = me.avatar || null;
+  $('bal').textContent = me.balance;
+  $('wins').textContent = me.wins;
+  $('hNick').textContent = me.nick;
+  $('nick').value = me.nick;
+  $('hAva').innerHTML = ava(me.id, me.nick, 44);
+  $('mAva').innerHTML = ava(me.id, me.nick, 96);
 }
-
+async function refresh() {
+  lobby = await rpc('lobby', {p_lat: pos ? pos.lat : null, p_lng: pos ? pos.lng : null});
+  await loadAvas([...lobby.top.map(p => p.id), ...lobby.rooms.flatMap(r => r.players.map(p => p.id))]);
+  renderRooms();
+  $('board').innerHTML = lobby.top.map((p, i) =>
+    `<div class="pl"><b class="rank">${['🥇', '🥈', '🥉'][i] || i + 1}</b>${ava(p.id, p.nick, 36)}<span class="grow">${esc(p.nick)}</span><span>🏆 ${p.wins}</span><span class="mut">🪙 ${p.balance}</span></div>`).join('');
+}
 async function home() {
-  session++; clearTimeout(timer); room = null; show('home');
+  session++; clearTimeout(timer); room = null;
+  $('win').classList.remove('on'); $('sheet').classList.remove('on');
+  show('home');
   await profile();
-  const l = await rpc('lobby');
-  $('rooms').innerHTML = l.rooms.length ? '' : '<div class="card">Пока нет игр. Создайте первую!</div>';
-  l.rooms.forEach(r => {
-    const el = document.createElement('div');
-    el.className = 'card';
-    el.innerHTML = `<b>${r.locked ? '🔒 ' : ''}${esc(r.name)}</b><br>🪙 ${r.stake} · 👥 ${r.n}/${r.max_players}<br>⏰ ${new Date(r.start_at).toLocaleString('ru')}<button>${r.mine ? 'ВЕРНУТЬСЯ' : 'ВОЙТИ'}</button>`;
-    el.querySelector('button').onclick = () => enter(r.id, r.locked && !r.mine);
+  await refresh();
+}
+function renderRooms() {
+  const list = lobby.rooms.filter(r => filter === 'all' || r.mode === filter);
+  $('rooms').innerHTML = list.length ? '' : '<div class="card mut center">Пока нет игр. Создайте первую!</div>';
+  list.forEach(r => {
+    const n = r.players.length, el = document.createElement('div');
+    el.className = 'room' + (r.mine ? ' mine' : '');
+    el.innerHTML = `
+      <div class="row between"><span class="badge ${r.mode}">${modeName(r.mode)}</span><span class="mut">${r.dist != null ? '📍 ' + fmtDist(r.dist) : ''}</span></div>
+      <div class="rname">${r.locked ? '🔒 ' : ''}${esc(r.name)}</div>
+      <div class="row between">
+        <div><div class="pot">🪙 ${r.stake * n}</div><div class="mut">банк сейчас · вход ${r.stake}</div></div>
+        <div style="text-align:right"><div class="stack">${r.players.slice(0, 5).map(p => ava(p.id, p.nick, 26)).join('')}</div><div class="mut">👥 ${n}/${r.max} · ⏰ ${fmtStart(r)}</div></div>
+      </div>${r.mine ? '<div class="you">Вы в игре — нажмите, чтобы вернуться</div>' : ''}`;
+    el.onclick = () => openSheet(r);
     $('rooms').appendChild(el);
   });
-  $('top').innerHTML = l.top.map((p, i) => `${i + 1}. ${esc(p.nick)} — 🏆${p.wins} · 🪙${p.balance}`).join('<br>');
 }
 
-async function enter(id, locked) {
-  const pass = locked ? prompt('Пароль комнаты') : '';
-  if (pass === null) return;
-  await rpc('join_room', {p_room: id, p_pass: pass});
-  open(id);
+/* ---------- карточка игры ---------- */
+function openSheet(r) {
+  cur = r;
+  const n = r.players.length, team = r.mode === 'team';
+  const row = p => `<div class="pl">${ava(p.id, p.nick, 30)}<span>${esc(p.nick)}</span></div>`;
+  const people = team
+    ? [1, 2].map(t => {
+        const l = r.players.filter(p => p.team === t);
+        return `<div class="grow"><b style="color:${TEAM[t].c}">${TEAM[t].e} ${TEAM[t].n} ${l.length}/${r.max / 2}</b>${l.map(row).join('') || '<div class="mut">пока пусто</div>'}</div>`;
+      }).join('')
+    : `<div class="grow">${r.players.map(row).join('')}</div>`;
+  $('sBadge').className = 'badge ' + r.mode;
+  $('sBadge').textContent = modeName(r.mode);
+  $('sInfo').innerHTML = `
+    <h2>${r.locked ? '🔒 ' : ''}${esc(r.name)}</h2>
+    <div class="mut">Создал: ${esc(r.host || '?')}${r.dist != null ? ' · 📍 ' + fmtDist(r.dist) + ' от вас' : ''}</div>
+    <div class="grid">
+      <div><b>🪙 ${r.stake * n}</b><span>банк сейчас</span></div>
+      <div><b>🪙 ${r.stake * r.max}</b><span>макс. банк</span></div>
+      <div><b>🪙 ${r.stake}</b><span>вход</span></div>
+      <div><b>${n}/${r.max}</b><span>игроков</span></div>
+      <div><b>${r.radius} м</b><span>зона</span></div>
+      <div><b>${fmtStart(r)}</b><span>старт</span></div>
+    </div>
+    <div class="mut">${team ? 'Три точки. Команда, первой захватившая две, делит банк поровну.' : 'Одна точка. Кто первым дошёл, забирает весь банк.'}</div>
+    <h3>Участники</h3><div class="row start">${people}</div>`;
+  const closed = r.status !== 'open' || (r.started && !r.mine);
+  $('sPass').value = '';
+  $('sPass').style.display = r.locked && !r.mine && !closed ? '' : 'none';
+  $('sBtns').innerHTML = r.mine ? '<button class="btn" data-j="0">Вернуться в игру</button>'
+    : closed ? '<div class="card mut center" style="margin-top:12px">Игра уже началась или закончилась</div>'
+    : team ? `<div class="row"><button class="btn" data-j="1" style="background:${TEAM[1].c};color:#fff;box-shadow:none">За красных · 🪙 ${r.stake}</button><button class="btn" data-j="2" style="background:${TEAM[2].c};color:#fff;box-shadow:none">За синих · 🪙 ${r.stake}</button></div>`
+    : `<button class="btn" data-j="0">Войти · 🪙 ${r.stake}</button>`;
+  $('sBtns').querySelectorAll('button').forEach(b => b.onclick = async () => {
+    if (b.disabled) return;
+    b.disabled = true;
+    try {
+      if (!cur.mine) await rpc('join_room', {p_room: cur.id, p_pass: $('sPass').value, p_team: +b.dataset.j || null});
+      $('sheet').classList.remove('on');
+      play(cur.id);
+    } catch (e) { b.disabled = false; }
+  });
+  $('sheet').classList.add('on');
 }
+$('sClose').onclick = () => $('sheet').classList.remove('on');
+$('sheet').onclick = e => { if (e.target.id === 'sheet') $('sheet').classList.remove('on'); };
 
-function open(id) {
-  room = id; state = null; pinShown = false; waitSince = 0; picking = false;
+/* ---------- матч ---------- */
+function play(id) {
+  room = id; state = null; fitted = false; centered = false; shown = false; waitSince = 0; picking = false;
   show('game');
   if (!map) {
-    map = L.map('map').setView([50, 10], 4);
+    map = L.map('map', {zoomControl: false}).setView([50, 10], 4);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {attribution: '© OpenStreetMap'}).addTo(map);
     layer = L.layerGroup().addTo(map);
   }
   setTimeout(() => map.invalidateSize(), 100);
   layer.clearLayers();
-  $('status').textContent = 'Загрузка…';
+  $('status').textContent = 'Загрузка…'; $('score').innerHTML = ''; $('who').textContent = '';
   $('grab').disabled = true;
   loop(++session);
 }
-
 async function loop(my) {
   try {
     const s = await rpc('tick', {p_room: room, p_lat: pos ? pos.lat : null, p_lng: pos ? pos.lng : null});
     if (my !== session) return;
+    s.t0 = Date.now();
+    await loadAvas((s.players || []).map(p => p.id));
+    if (my !== session) return;
     state = s;
     draw();
-    if (s.status === 'open' && s.lat === null && s.left <= 0) pick(my);
+    if (s.status === 'open' && !s.points && s.left <= 0) pick(my);
   } catch (e) {}
   if (my === session && (!state || state.status === 'open')) timer = setTimeout(() => loop(my), 3000);
 }
-
 function draw() {
-  const s = state, list = s.players || [];
+  const s = state, team = s.mode === 'team';
   layer.clearLayers();
-  list.filter(p => p.lat !== null).forEach(p =>
-    L.circleMarker([p.lat, p.lng], {radius: 9, color: '#fff', fillOpacity: 1, fillColor: p.me ? '#2f8cff' : '#b14cff'})
-      .bindTooltip(esc(p.nick), {permanent: true, direction: 'top'}).addTo(layer));
-  if (pos && !map.centered) { map.setView(pos, 17); map.centered = true; }
-  $('who').textContent = `👥 ${list.length}/${s.max} · Банк 🪙 ${s.stake * list.length} · ` + list.map(p => p.nick + (p.fresh ? '' : ' (не в сети)')).join(', ');
-  $('grab').disabled = true;
-  $('cancel').style.display = s.host && s.status === 'open' ? '' : 'none';
-
-  if (s.status === 'done') { $('status').textContent = '🏆 Клад забрал ' + s.winner + '!'; return; }
-  if (s.status === 'cancelled') { $('status').textContent = 'Матч отменён, ставки возвращены'; return; }
-  if (s.lat === null) {
-    const t = Math.max(0, Math.ceil(s.left));
-    $('status').textContent = t ? `⏳ Клад появится через ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}` : '🔎 Ищу честное место (нужно минимум 2 игрока)…';
-    return;
-  }
-  const point = L.latLng(s.lat, s.lng);
-  L.circle(point, {radius: 20, color: 'red'}).addTo(layer);
-  L.marker(point, {icon: L.divIcon({className: '', html: '<div class="pin">💰</div>', iconSize: [40, 40], iconAnchor: [20, 36]})}).addTo(layer);
-  if (!pinShown && pos) {
-    map.fitBounds(L.latLngBounds(pos, point), {padding: [50, 50], maxZoom: 18});
-    pinShown = true;
+  (s.players || []).forEach(p => {
+    const ll = p.me && pos ? pos : (p.lat !== null ? [p.lat, p.lng] : null);
+    if (!ll) return;
+    const c = team ? (TEAM[p.team] || {}).c || '#b388ff' : (p.me ? '#ffd447' : '#b388ff');
+    L.marker(ll, {interactive: false, zIndexOffset: p.me ? 500 : 0, icon: L.divIcon({className: '', iconSize: [40, 40], iconAnchor: [20, 20],
+      html: `<div class="mk" style="border-color:${c}">${ava(p.id, p.nick, 34)}</div><div class="mkn">${esc(p.nick)}</div>`})}).addTo(layer);
+  });
+  (s.points || []).forEach(p => {
+    const c = p.team ? TEAM[p.team].c : '#ffd447';
+    L.circle([p.lat, p.lng], {radius: 20, color: c, weight: 2, fillOpacity: .25, interactive: false}).addTo(layer);
+    L.marker([p.lat, p.lng], {interactive: false, zIndexOffset: 1000, icon: L.divIcon({className: '', iconSize: [40, 40], iconAnchor: [20, 38],
+      html: `<div class="pin${p.team ? ' off' : ''}">${team ? (p.team ? '🚩' : '🏁') : '💰'}</div>`})}).addTo(layer);
+  });
+  if (pos && !centered) { map.setView(pos, 17); centered = true; }
+  if (s.points && !fitted && pos) {
+    map.fitBounds(L.latLngBounds([pos, ...s.points.map(p => [p.lat, p.lng])]), {padding: [50, 50], maxZoom: 18});
+    fitted = true;
     tg.HapticFeedback?.notificationOccurred('success');
   }
-  if (pos) {
-    const d = Math.round(point.distanceTo(pos));
-    $('status').textContent = '💰 До клада: ' + d + ' м';
-    $('grab').disabled = d > 20;
+  if (s.status === 'done' && !shown) { shown = true; finish(); }
+  hud();
+}
+function nearest() {
+  if (!pos || !state.points) return null;
+  let best = null;
+  state.points.forEach(p => {
+    if (p.team) return;
+    const d = L.latLng(p.lat, p.lng).distanceTo(pos);
+    if (best === null || d < best) best = d;
+  });
+  return best;
+}
+function hud() {
+  const s = state;
+  if (!s) return;
+  const list = s.players || [], team = s.mode === 'team', open = s.status === 'open';
+  $('who').textContent = `👥 ${list.length}/${s.max} · банк 🪙 ${s.stake * list.length}` + (team && TEAM[s.team] ? ` · вы: ${TEAM[s.team].n}` : '');
+  $('score').innerHTML = team && s.points ? [1, 2].map(t => `<span style="color:${TEAM[t].c}">${TEAM[t].e} ${s.points.filter(p => p.team === t).length}</span>`).join(' : ') : '';
+  $('cancel').style.display = s.host && open ? '' : 'none';
+  $('leave').style.display = $('invite').style.display = open && !s.points ? '' : 'none';
+  $('grab').disabled = true;
+  if (s.status === 'done') { $('status').textContent = team ? `🏆 Победили ${TEAM[s.win_team].n}!` : `🏆 Клад забрал ${s.winner}!`; return; }
+  if (s.status === 'cancelled') { $('status').textContent = 'Матч отменён, ставки возвращены'; return; }
+  if (!s.points) {
+    const t = Math.max(0, Math.ceil(s.left - (Date.now() - s.t0) / 1000));
+    $('status').textContent = t ? `⏳ Старт через ${fmtTime(t)}`
+      : team ? '🔎 Ищу точки (нужен игрок в каждой команде)…' : '🔎 Ищу честное место (нужно 2 игрока)…';
+    return;
+  }
+  const d = nearest();
+  $('status').textContent = d === null ? '📍 Жду вашу геолокацию…' : `${team ? '🏁' : '💰'} До точки: ${Math.round(d)} м`;
+  $('grab').disabled = d === null || d > 20;
+}
+function finish() {
+  const s = state, team = s.mode === 'team', bank = s.stake * s.players.length;
+  const mates = team ? s.players.filter(p => p.team === s.win_team).length || 1 : 1;
+  $('wEmo').textContent = s.won ? '🏆' : '😵';
+  $('wTitle').textContent = s.won ? 'ПОБЕДА!' : 'В этот раз не вышло';
+  $('wSub').textContent = s.won ? `+${Math.floor(bank / mates)} 🪙 на ваш счёт` : (team ? `Победили ${TEAM[s.win_team].n}` : `Клад забрал ${s.winner}`);
+  $('win').classList.add('on');
+  if (!s.won) return;
+  tg.HapticFeedback?.notificationOccurred('success');
+  for (let i = 0; i < 30; i++) {
+    const e = document.createElement('i');
+    e.textContent = ['🪙', '✨', '💰'][i % 3];
+    e.style.left = Math.random() * 100 + '%';
+    e.style.animationDelay = Math.random() * 1.5 + 's';
+    $('win').appendChild(e);
+    setTimeout(() => e.remove(), 5000);
   }
 }
 
-// Ищем пешеходную дорожку, до которой всем примерно одинаково
+// Ищем пешеходные дорожки, до которых всем (или обеим командам) примерно одинаково
 async function pick(my) {
   waitSince = waitSince || Date.now();
   if (picking || (!state.host && Date.now() - waitSince < 15000)) return;
-  const who = state.players.filter(p => p.fresh && p.lat !== null).map(p => L.latLng(p.lat, p.lng));
-  if (who.length < 2) return;
+  const team = state.mode === 'team', radius = state.radius;
+  const who = state.players.filter(p => p.fresh && p.lat !== null).map(p => ({ll: L.latLng(p.lat, p.lng), team: p.team}));
+  if (who.length < 2 || (team && new Set(who.map(p => p.team)).size < 2)) return;
   picking = true;
   try {
-    const lat = who.reduce((a, p) => a + p.lat, 0) / who.length;
-    const lng = who.reduce((a, p) => a + p.lng, 0) / who.length;
-    const q = `[out:json][timeout:20];way(around:${state.radius},${lat},${lng})[highway~"^(footway|path|pedestrian|living_street)$"][access!~"^(private|no)$"][foot!~"^(private|no)$"][indoor!=yes][tunnel!=yes];out geom;`;
+    const lat = who.reduce((a, p) => a + p.ll.lat, 0) / who.length;
+    const lng = who.reduce((a, p) => a + p.ll.lng, 0) / who.length;
+    const q = `[out:json][timeout:20];way(around:${radius},${lat},${lng})[highway~"^(footway|path|pedestrian|living_street)$"][access!~"^(private|no)$"][foot!~"^(private|no)$"][indoor!=yes][tunnel!=yes];out geom;`;
     const res = await fetch('https://overpass-api.de/api/interpreter', {method: 'POST', body: new URLSearchParams({data: q})});
     const json = await res.json();
-    const found = json.elements.flatMap(w => w.geometry || [])
+    const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
+    const cand = json.elements.flatMap(w => w.geometry || [])
       .map(n => L.latLng(n.lat, n.lon))
-      .filter(c => c.distanceTo([lat, lng]) <= state.radius)
+      .filter(c => c.distanceTo([lat, lng]) <= radius)
       .map(c => {
-        const d = who.map(p => p.distanceTo(c));
-        return {c, min: Math.min(...d), gap: Math.max(...d) - Math.min(...d)};
+        const d = who.map(p => p.ll.distanceTo(c));
+        const gap = team
+          ? Math.abs(mean(d.filter((_, i) => who[i].team === 1)) - mean(d.filter((_, i) => who[i].team === 2)))
+          : Math.max(...d) - Math.min(...d);
+        return {c, gap, min: Math.min(...d)};
       })
       .filter(x => x.min >= 50)
       .sort((a, b) => a.gap - b.gap);
-    if (!found.length) toast('Рядом не нашлось подходящей дорожки');
-    else if (my === session) {
-      const best = found.filter(x => x.gap <= found[0].gap + 10);
-      const c = best[Math.floor(Math.random() * best.length)].c;
-      await rpc('set_point', {p_room: room, p_lat: c.lat, p_lng: c.lng});
-    }
-  } catch (e) { toast('Не удалось выбрать точку, пробую ещё'); }
+    const take = (n, sep) => {
+      const best = cand.filter(x => x.gap <= cand[0].gap + 15).sort(() => Math.random() - .5);
+      const out = [];
+      for (const x of [...best, ...cand.filter(x => x.gap > cand[0].gap + 15)]) {
+        if (out.every(o => o.c.distanceTo(x.c) >= sep)) out.push(x);
+        if (out.length === n) break;
+      }
+      return out;
+    };
+    const need = team ? 3 : 1;
+    let got = cand.length ? take(need, Math.max(60, radius / 3)) : [];
+    if (got.length < need && cand.length) got = take(need, 40);
+    if (got.length < need) toast('Рядом не нашлось подходящих дорожек');
+    else if (my === session) await rpc('set_points', {p_room: room, p_points: got.map(x => ({lat: x.c.lat, lng: x.c.lng}))});
+  } catch (e) { toast('Не удалось выбрать точки, пробую ещё'); }
   if (my === session) picking = false;
 }
 
-$('saveNick').onclick = () => profile($('nick').value);
-$('new').onclick = () => {
-  const d = new Date(Date.now() + 5 * 60000);
+/* ---------- кнопки ---------- */
+seg('filter', v => { filter = v; renderRooms(); });
+seg('nav', v => document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.id === v)));
+seg('mode', v => {
+  mode = v;
+  const t = v === 'team';
+  $('cMaxL').textContent = t ? 'Игроков в команде (1–5)' : 'Игроков (2–20)';
+  $('cMax').value = t ? 2 : 4;
+  $('modeHint').textContent = t ? 'Две команды и три точки. Команда, первой захватившая две точки, делит банк поровну.'
+    : 'Одна точка. Кто первым дошёл и нажал «Захватить», забирает весь банк.';
+  sum();
+});
+function sum() {
+  const n = (+$('cMax').value || 0) * (mode === 'team' ? 2 : 1);
+  $('cSum').textContent = `Максимальный банк: 🪙 ${n * (+$('cStake').value || 0)} (${n} игроков)`;
+}
+function setTime(min) {
+  const d = new Date(Date.now() + min * 60000);
+  d.setSeconds(0, 0);
   d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
   $('cTime').value = d.toISOString().slice(0, 16);
-  show('create');
-};
-$('back').onclick = home;
-$('make').onclick = async () => {
-  const id = await rpc('create_room', {
-    p_name: $('cName').value, p_pass: $('cPass').value,
-    p_max: +$('cMax').value, p_stake: +$('cStake').value,
-    p_radius: +$('cRad').value, p_start: new Date($('cTime').value).toISOString()});
-  open(id);
-};
-$('grab').onclick = async () => {
-  await rpc('capture', {p_room: room});
-  clearTimeout(timer);
-  loop(++session);
-};
+}
+$('cMax').oninput = $('cStake').oninput = sum;
+$('quick').querySelectorAll('button').forEach(b => b.onclick = () => setTime(+b.dataset.m));
+$('hAva').onclick = () => $('nav').querySelector('[data-v=tMe]').click();
+$('new').onclick = () => { setTime(5); sum(); show('create'); };
+$('back').onclick = () => show('home');
+$('center').onclick = () => { if (pos && map) map.setView(pos, 17); };
+$('wOk').onclick = () => home().catch(() => {});
 $('invite').onclick = () => {
   const link = location.origin + location.pathname + '?r=' + room;
-  const url = 'https://t.me/share/url?url=' + encodeURIComponent(link) + '&text=' + encodeURIComponent('Заходи в игру за кладом!');
+  const url = 'https://t.me/share/url?url=' + encodeURIComponent(link) + '&text=' + encodeURIComponent('Заходи в мою игру в Кладоискателе!');
   if (tg.initData) tg.openTelegramLink(url); else location.href = url;
 };
-$('cancel').onclick = async () => {
-  if (confirm('Отменить матч?')) { await rpc('cancel_room', {p_room: room}); home(); }
-};
-$('exit').onclick = async () => {
-  if (state && state.status === 'open' && state.lat === null) await rpc('leave_room', {p_room: room});
-  home();
-};
-
-(async () => {
-  const {data} = await db.auth.getSession();
-  if (!data.session) {
-    const {error} = await db.auth.signInAnonymously();
-    if (error) return toast(error.message);
+act('saveNick', async () => { await profile($('nick').value); toast('Ник сохранён', 1); });
+act('make', async () => {
+  if (!pos) return toast('Включите геолокацию, чтобы игру видели рядом');
+  const team = mode === 'team', n = +$('cMax').value, st = +$('cStake').value, t = new Date($('cTime').value);
+  if (!Number.isInteger(n) || (team ? n < 1 || n > 5 : n < 2 || n > 20)) return toast('Проверьте число игроков');
+  if (!Number.isInteger(st) || st < 0 || st > 10000) return toast('Ставка: от 0 до 10000');
+  if (isNaN(t)) return toast('Укажите время старта');
+  const id = await rpc('create_room', {p_name: $('cName').value, p_pass: $('cPass').value, p_mode: mode,
+    p_max: team ? n * 2 : n, p_stake: st, p_radius: +$('cRad').value, p_start: t.toISOString(), p_lat: pos.lat, p_lng: pos.lng});
+  play(id);
+});
+act('grab', async () => {
+  if (pos) await rpc('tick', {p_room: room, p_lat: pos.lat, p_lng: pos.lng});
+  await rpc('capture', {p_room: room});
+  tg.HapticFeedback?.impactOccurred('heavy');
+  clearTimeout(timer);
+  loop(++session);
+});
+act('toLobby', home);
+act('leave', async () => { await rpc('leave_room', {p_room: room}); await home(); });
+act('cancel', async () => {
+  if (Date.now() - armed > 4000) {
+    armed = Date.now();
+    $('cancel').textContent = 'Точно отменить?';
+    setTimeout(() => $('cancel').textContent = 'Отменить матч', 4000);
+    return;
   }
+  armed = 0;
+  await rpc('cancel_room', {p_room: room});
   await home();
-  const id = new URLSearchParams(location.search).get('r');
-  if (id) enter(id, confirm('В этой игре есть пароль? OK — да, Отмена — нет'));
+});
+
+/* ---------- запуск ---------- */
+(async () => {
+  if (SUPA_URL.startsWith('ВСТАВЬТЕ')) return toast('Впишите SUPA_URL и SUPA_KEY в код');
+  try {
+    const {data} = await db.auth.getSession();
+    if (!data.session) {
+      const {error} = await db.auth.signInAnonymously();
+      if (error) return toast(error.message);
+    }
+    await home();
+    setInterval(() => {
+      if ($('home').classList.contains('on') && !$('sheet').classList.contains('on')) refresh().catch(() => {});
+    }, 10000);
+    setInterval(() => { if (room && state) hud(); }, 1000);
+    const id = new URLSearchParams(location.search).get('r');
+    if (id) {
+      const r = await rpc('room_info', {p_room: id, p_lat: pos ? pos.lat : null, p_lng: pos ? pos.lng : null});
+      if (!r) return toast('Игра не найдена');
+      await loadAvas(r.players.map(p => p.id));
+      openSheet(r);
+    }
+  } catch (e) {}
 })();
 </script>
 </body>
