@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CheckRush</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+body{margin:0;background:#0b0f14;color:#fff;font-family:sans-serif;display:flex;flex-direction:column;height:100vh}
+#map{flex:1}
+#info{padding:12px;text-align:center;font-size:18px}
+button{margin:0 12px 20px;padding:16px;border:0;border-radius:14px;background:#c8ff3d;color:#000;font-weight:bold;font-size:18px}
+button:disabled{opacity:.3}
+</style>
+</head>
+<body>
+<div id="info">Ищу вас на карте...</div>
+<div id="map"></div>
+<button id="btn" disabled>ЗАХВАТИТЬ</button>
+<script>
+Telegram.WebApp.expand();
+const map = L.map('map').setView([50, 10], 4);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {attribution: '© OpenStreetMap'}).addTo(map);
+const info = document.getElementById('info');
+const btn = document.getElementById('btn');
+let me, target;
+
+navigator.geolocation.watchPosition(pos => {
+  const here = L.latLng(pos.coords.latitude, pos.coords.longitude);
+  if (!me) {
+    me = L.circleMarker(here, {radius: 9}).addTo(map);
+    const angle = Math.random() * 2 * Math.PI;
+    const point = L.latLng(
+      here.lat + 80 * Math.cos(angle) / 111320,
+      here.lng + 80 * Math.sin(angle) / (111320 * Math.cos(here.lat * Math.PI / 180)));
+    target = L.circle(point, {radius: 15, color: 'red'}).addTo(map);
+    map.setView(here, 18);
+  }
+  me.setLatLng(here);
+  const d = Math.round(here.distanceTo(target.getLatLng()));
+  info.textContent = 'До точки: ' + d + ' м';
+  btn.disabled = d > 15;
+}, err => info.textContent = 'Нет геолокации: ' + err.message,
+{enableHighAccuracy: true});
+
+btn.onclick = () => info.textContent = '🏆 Точка захвачена!';
+</script>
+</body>
+</html>
