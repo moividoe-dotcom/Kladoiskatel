@@ -2,50 +2,264 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CheckRush</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Кладоискатель</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/@supabase/supabase-js@2"></script>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-body{margin:0;background:#0b0f14;color:#fff;font-family:sans-serif;display:flex;flex-direction:column;height:100vh}
-#map{flex:1}
-#info{padding:12px;text-align:center;font-size:18px}
-button{margin:0 12px 20px;padding:16px;border:0;border-radius:14px;background:#c8ff3d;color:#000;font-weight:bold;font-size:18px}
-button:disabled{opacity:.3}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;color:#fff;background:radial-gradient(circle at top,#2b1b5a,#0b0a18 70%) fixed;min-height:100vh}
+.screen{display:none;padding:14px}
+.on{display:block}
+h1{margin:4px 0 14px;text-align:center;letter-spacing:2px;color:#ffd447;text-shadow:0 3px 0 #8a4b00}
+.card{background:#ffffff12;border:1px solid #ffffff26;border-radius:18px;padding:12px;margin-bottom:10px}
+.stats{display:flex;justify-content:space-around;font-size:22px;font-weight:800}
+input,select{width:100%;padding:12px;margin:4px 0 10px;border-radius:12px;border:1px solid #ffffff33;background:#151231;color:#fff;font-size:16px}
+button{width:100%;padding:14px;margin-top:6px;border:0;border-radius:14px;background:linear-gradient(#ffe36b,#ffab1f);box-shadow:0 4px 0 #9a5b00;color:#2a1600;font-weight:800;font-size:16px}
+button.alt{background:#3a3470;box-shadow:0 4px 0 #1d1942;color:#fff}
+button:disabled{opacity:.35}
+#game{padding:0;height:100vh;flex-direction:column}
+#game.on{display:flex}
+#map{flex:1;min-height:200px}
+#hud,#controls{padding:10px}
+#hud{text-align:center;font-size:18px;font-weight:700}
+#who{font-size:13px;font-weight:400;color:#c9c4f5}
+.pin{font-size:38px;animation:jump 1s infinite alternate}
+@keyframes jump{to{transform:translateY(-10px)}}
+#toast{position:fixed;top:10px;left:10px;right:10px;z-index:2000;background:#e8435a;padding:12px;border-radius:12px;display:none}
 </style>
 </head>
 <body>
-<div id="info">Ищу вас на карте...</div>
-<div id="map"></div>
-<button id="btn" disabled>ЗАХВАТИТЬ</button>
+<div id="toast"></div>
+
+<div id="home" class="screen on">
+  <h1>💰 КЛАДОИСКАТЕЛЬ</h1>
+  <div class="card stats"><span>🪙 <b id="bal">…</b></span><span>🏆 <b id="wins">…</b></span></div>
+  <div class="card"><input id="nick" maxlength="16" placeholder="Ваш ник"><button class="alt" id="saveNick">Сохранить ник</button></div>
+  <button id="new">➕ СОЗДАТЬ ИГРУ</button>
+  <h3>Игры</h3><div id="rooms"></div>
+  <h3>Рейтинг</h3><div class="card" id="top"></div>
+</div>
+
+<div id="create" class="screen">
+  <h1>НОВАЯ ИГРА</h1>
+  <div class="card">
+    Название<input id="cName" value="Охота за кладом">
+    Пароль (пусто = открытая)<input id="cPass">
+    Игроков (2–20)<input id="cMax" type="number" value="4" min="2" max="20">
+    Ставка, монет<input id="cStake" type="number" value="100" min="0">
+    Радиус точки<select id="cRad"><option value="150">150 м</option><option value="300" selected>300 м</option><option value="600">600 м</option></select>
+    Когда появится клад<input id="cTime" type="datetime-local">
+    <button id="make">СОЗДАТЬ</button><button class="alt" id="back">Назад</button>
+  </div>
+</div>
+
+<div id="game" class="screen">
+  <div id="hud"><div id="status">Загрузка…</div><div id="who"></div></div>
+  <div id="map"></div>
+  <div id="controls">
+    <button id="grab" disabled>ЗАХВАТИТЬ КЛАД</button>
+    <button class="alt" id="invite">Позвать друга</button>
+    <button class="alt" id="cancel">Отменить матч (вернуть ставки)</button>
+    <button class="alt" id="exit">Выйти</button>
+  </div>
+</div>
+
 <script>
-Telegram.WebApp.expand();
-const map = L.map('map').setView([50, 10], 4);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {attribution: '© OpenStreetMap'}).addTo(map);
-const info = document.getElementById('info');
-const btn = document.getElementById('btn');
-let me, target;
+const SUPA_URL = 'https://hxqhymlwjxaoiyzfwxoq.supabase.co';
+const SUPA_KEY = 'sb_publishable_TlsBwzHLcG2pdsai2Wsbmg_q5rlRMSc';
 
-navigator.geolocation.watchPosition(pos => {
-  const here = L.latLng(pos.coords.latitude, pos.coords.longitude);
-  if (!me) {
-    me = L.circleMarker(here, {radius: 9}).addTo(map);
-    const angle = Math.random() * 2 * Math.PI;
-    const point = L.latLng(
-      here.lat + 80 * Math.cos(angle) / 111320,
-      here.lng + 80 * Math.sin(angle) / (111320 * Math.cos(here.lat * Math.PI / 180)));
-    target = L.circle(point, {radius: 15, color: 'red'}).addTo(map);
-    map.setView(here, 18);
+const $ = id => document.getElementById(id);
+const db = supabase.createClient(SUPA_URL, SUPA_KEY);
+const tg = window.Telegram.WebApp;
+tg.expand();
+const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+let pos, room, state, map, layer, pinShown, timer, picking = false, waitSince = 0, session = 0;
+
+function toast(text) {
+  $('toast').textContent = text;
+  $('toast').style.display = 'block';
+  setTimeout(() => $('toast').style.display = 'none', 3500);
+}
+async function rpc(name, args) {
+  const {data, error} = await db.rpc(name, args);
+  if (error) { toast(error.message); throw error; }
+  return data;
+}
+function show(id) {
+  document.querySelectorAll('.screen').forEach(e => e.classList.toggle('on', e.id === id));
+}
+
+navigator.geolocation.watchPosition(
+  p => pos = {lat: p.coords.latitude, lng: p.coords.longitude},
+  e => toast('Нет геолокации: ' + e.message),
+  {enableHighAccuracy: true});
+
+async function profile(nick) {
+  const p = await rpc('me', {p_nick: nick || null});
+  $('bal').textContent = p.balance;
+  $('wins').textContent = p.wins;
+  $('nick').value = p.nick;
+}
+
+async function home() {
+  session++; clearTimeout(timer); room = null; show('home');
+  await profile();
+  const l = await rpc('lobby');
+  $('rooms').innerHTML = l.rooms.length ? '' : '<div class="card">Пока нет игр. Создайте первую!</div>';
+  l.rooms.forEach(r => {
+    const el = document.createElement('div');
+    el.className = 'card';
+    el.innerHTML = `<b>${r.locked ? '🔒 ' : ''}${esc(r.name)}</b><br>🪙 ${r.stake} · 👥 ${r.n}/${r.max_players}<br>⏰ ${new Date(r.start_at).toLocaleString('ru')}<button>${r.mine ? 'ВЕРНУТЬСЯ' : 'ВОЙТИ'}</button>`;
+    el.querySelector('button').onclick = () => enter(r.id, r.locked && !r.mine);
+    $('rooms').appendChild(el);
+  });
+  $('top').innerHTML = l.top.map((p, i) => `${i + 1}. ${esc(p.nick)} — 🏆${p.wins} · 🪙${p.balance}`).join('<br>');
+}
+
+async function enter(id, locked) {
+  const pass = locked ? prompt('Пароль комнаты') : '';
+  if (pass === null) return;
+  await rpc('join_room', {p_room: id, p_pass: pass});
+  open(id);
+}
+
+function open(id) {
+  room = id; state = null; pinShown = false; waitSince = 0; picking = false;
+  show('game');
+  if (!map) {
+    map = L.map('map').setView([50, 10], 4);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {attribution: '© OpenStreetMap'}).addTo(map);
+    layer = L.layerGroup().addTo(map);
   }
-  me.setLatLng(here);
-  const d = Math.round(here.distanceTo(target.getLatLng()));
-  info.textContent = 'До точки: ' + d + ' м';
-  btn.disabled = d > 15;
-}, err => info.textContent = 'Нет геолокации: ' + err.message,
-{enableHighAccuracy: true});
+  setTimeout(() => map.invalidateSize(), 100);
+  layer.clearLayers();
+  $('status').textContent = 'Загрузка…';
+  $('grab').disabled = true;
+  loop(++session);
+}
 
-btn.onclick = () => info.textContent = '🏆 Точка захвачена!';
+async function loop(my) {
+  try {
+    const s = await rpc('tick', {p_room: room, p_lat: pos ? pos.lat : null, p_lng: pos ? pos.lng : null});
+    if (my !== session) return;
+    state = s;
+    draw();
+    if (s.status === 'open' && s.lat === null && s.left <= 0) pick(my);
+  } catch (e) {}
+  if (my === session && (!state || state.status === 'open')) timer = setTimeout(() => loop(my), 3000);
+}
+
+function draw() {
+  const s = state, list = s.players || [];
+  layer.clearLayers();
+  list.filter(p => p.lat !== null).forEach(p =>
+    L.circleMarker([p.lat, p.lng], {radius: 9, color: '#fff', fillOpacity: 1, fillColor: p.me ? '#2f8cff' : '#b14cff'})
+      .bindTooltip(esc(p.nick), {permanent: true, direction: 'top'}).addTo(layer));
+  if (pos && !map.centered) { map.setView(pos, 17); map.centered = true; }
+  $('who').textContent = `👥 ${list.length}/${s.max} · Банк 🪙 ${s.stake * list.length} · ` + list.map(p => p.nick + (p.fresh ? '' : ' (не в сети)')).join(', ');
+  $('grab').disabled = true;
+  $('cancel').style.display = s.host && s.status === 'open' ? '' : 'none';
+
+  if (s.status === 'done') { $('status').textContent = '🏆 Клад забрал ' + s.winner + '!'; return; }
+  if (s.status === 'cancelled') { $('status').textContent = 'Матч отменён, ставки возвращены'; return; }
+  if (s.lat === null) {
+    const t = Math.max(0, Math.ceil(s.left));
+    $('status').textContent = t ? `⏳ Клад появится через ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}` : '🔎 Ищу честное место (нужно минимум 2 игрока)…';
+    return;
+  }
+  const point = L.latLng(s.lat, s.lng);
+  L.circle(point, {radius: 20, color: 'red'}).addTo(layer);
+  L.marker(point, {icon: L.divIcon({className: '', html: '<div class="pin">💰</div>', iconSize: [40, 40], iconAnchor: [20, 36]})}).addTo(layer);
+  if (!pinShown && pos) {
+    map.fitBounds(L.latLngBounds(pos, point), {padding: [50, 50], maxZoom: 18});
+    pinShown = true;
+    tg.HapticFeedback?.notificationOccurred('success');
+  }
+  if (pos) {
+    const d = Math.round(point.distanceTo(pos));
+    $('status').textContent = '💰 До клада: ' + d + ' м';
+    $('grab').disabled = d > 20;
+  }
+}
+
+// Ищем пешеходную дорожку, до которой всем примерно одинаково
+async function pick(my) {
+  waitSince = waitSince || Date.now();
+  if (picking || (!state.host && Date.now() - waitSince < 15000)) return;
+  const who = state.players.filter(p => p.fresh && p.lat !== null).map(p => L.latLng(p.lat, p.lng));
+  if (who.length < 2) return;
+  picking = true;
+  try {
+    const lat = who.reduce((a, p) => a + p.lat, 0) / who.length;
+    const lng = who.reduce((a, p) => a + p.lng, 0) / who.length;
+    const q = `[out:json][timeout:20];way(around:${state.radius},${lat},${lng})[highway~"^(footway|path|pedestrian|living_street)$"][access!~"^(private|no)$"][foot!~"^(private|no)$"][indoor!=yes][tunnel!=yes];out geom;`;
+    const res = await fetch('https://overpass-api.de/api/interpreter', {method: 'POST', body: new URLSearchParams({data: q})});
+    const json = await res.json();
+    const found = json.elements.flatMap(w => w.geometry || [])
+      .map(n => L.latLng(n.lat, n.lon))
+      .filter(c => c.distanceTo([lat, lng]) <= state.radius)
+      .map(c => {
+        const d = who.map(p => p.distanceTo(c));
+        return {c, min: Math.min(...d), gap: Math.max(...d) - Math.min(...d)};
+      })
+      .filter(x => x.min >= 50)
+      .sort((a, b) => a.gap - b.gap);
+    if (!found.length) toast('Рядом не нашлось подходящей дорожки');
+    else if (my === session) {
+      const best = found.filter(x => x.gap <= found[0].gap + 10);
+      const c = best[Math.floor(Math.random() * best.length)].c;
+      await rpc('set_point', {p_room: room, p_lat: c.lat, p_lng: c.lng});
+    }
+  } catch (e) { toast('Не удалось выбрать точку, пробую ещё'); }
+  if (my === session) picking = false;
+}
+
+$('saveNick').onclick = () => profile($('nick').value);
+$('new').onclick = () => {
+  const d = new Date(Date.now() + 5 * 60000);
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  $('cTime').value = d.toISOString().slice(0, 16);
+  show('create');
+};
+$('back').onclick = home;
+$('make').onclick = async () => {
+  const id = await rpc('create_room', {
+    p_name: $('cName').value, p_pass: $('cPass').value,
+    p_max: +$('cMax').value, p_stake: +$('cStake').value,
+    p_radius: +$('cRad').value, p_start: new Date($('cTime').value).toISOString()});
+  open(id);
+};
+$('grab').onclick = async () => {
+  await rpc('capture', {p_room: room});
+  clearTimeout(timer);
+  loop(++session);
+};
+$('invite').onclick = () => {
+  const link = location.origin + location.pathname + '?r=' + room;
+  const url = 'https://t.me/share/url?url=' + encodeURIComponent(link) + '&text=' + encodeURIComponent('Заходи в игру за кладом!');
+  if (tg.initData) tg.openTelegramLink(url); else location.href = url;
+};
+$('cancel').onclick = async () => {
+  if (confirm('Отменить матч?')) { await rpc('cancel_room', {p_room: room}); home(); }
+};
+$('exit').onclick = async () => {
+  if (state && state.status === 'open' && state.lat === null) await rpc('leave_room', {p_room: room});
+  home();
+};
+
+(async () => {
+  const {data} = await db.auth.getSession();
+  if (!data.session) {
+    const {error} = await db.auth.signInAnonymously();
+    if (error) return toast(error.message);
+  }
+  await home();
+  const id = new URLSearchParams(location.search).get('r');
+  if (id) enter(id, confirm('В этой игре есть пароль? OK — да, Отмена — нет'));
+})();
 </script>
 </body>
 </html>
